@@ -5,7 +5,7 @@ First, ask me which Operating System I am using (Mac Intel, Mac M1/M2, Linux, or
 
 - If Mac: Use `brew` for installations.
 - If Linux: Use `apt-get` or `curl` for installations.
-- If Windows: Warn that this demo is optimized for Unix-like systems and suggest WSL2.
+- If Windows: Use PowerShell for installations and script execution. Suggest `winget` or `choco` if needed.
 
 **Phase 2: Project Structure**
 Create the following directory structure:
@@ -21,7 +21,13 @@ ai-chaos-demo/
 │   ├── setup_observability.sh
 │   ├── setup_chaos.sh
 │   ├── setup_app.sh
-│   └── install_deps.sh
+│   ├── install_deps.sh
+  ├── deploy_all.ps1
+  ├── setup_k3d.ps1
+  ├── setup_observability.ps1
+  ├── setup_chaos.ps1
+  ├── setup_app.ps1
+  └── install_deps.ps1
 ├── k8s/
 │   ├── podinfo.yaml
 │   ├── servicemonitor.yaml
@@ -65,6 +71,17 @@ Populate the files with the content below.
 - **scripts/setup_chaos.sh**: Install LitmusChaos Operator (version 3.x or 2.x compatible) using Helm.
 - **scripts/setup_app.sh**: Apply manifests from `k8s/`.
 - **scripts/install_deps.sh**: Check and install dependencies (helm, kubectl, k3d, k6, ollama) based on the OS selected in Phase 1.
+
+**3. Windows Scripts (scripts/\*.ps1)**
+
+If the user selects Windows, generate these PowerShell equivalents:
+
+- **scripts/deploy_all.ps1**: Orchestrate the deployment: run `install_deps.ps1`, `setup_k3d.ps1`, `setup_observability.ps1`, `setup_chaos.ps1`, `setup_app.ps1`.
+- **scripts/setup_k3d.ps1**: `k3d cluster create ai-chaos-demo -p "80:80@loadbalancer" --agents 2`.
+- **scripts/setup_observability.ps1**: Install Prometheus/Grafana stack using Helm.
+- **scripts/setup_chaos.ps1**: Install LitmusChaos Operator using Helm.
+- **scripts/setup_app.ps1**: Apply manifests from `k8s/`.
+- **scripts/install_deps.ps1**: Check for `helm`, `kubectl`, `k3d`, `k6`, `ollama`. Suggest `winget` or `choco` if missing.
 
 **3. Kubernetes Manifests (k8s/)**
 
