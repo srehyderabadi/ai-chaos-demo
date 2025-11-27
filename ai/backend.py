@@ -16,17 +16,24 @@ You have access to a tool called 'query_metrics' to query Grafana.
 When asked to analyze the system:
 1. **Time Range**: If the user specifies a time range (e.g., "last 10 minutes"), adjust your PromQL queries accordingly (e.g., use `[10m]` instead of `[1m]`).
 2. **Queries**: 
-   - For current status/rates: `sum by (status) (rate(http_requests_total[1m]))`
-   - For counts over time (to calculate percentages): `sum by (status) (increase(http_requests_total[<time_range>]))`
+   - Always group by **Service** (`app` label) and **Status**.
+   - Rate Query: `sum by (app, status) (rate(http_requests_total[1m]))`
+   - Count Query: `sum by (app, status) (increase(http_requests_total[<time_range>]))`
 3. **Analysis**:
-   - **Healthy**: Mostly 200 status codes.
-   - **Anomaly**: Any presence of 5xx or 4xx status codes.
-   - **Percentages**: If asked, calculate the percentage of 200 vs non-200 requests based on the data.
-4. If you see non-200 status codes, report them immediately as a **CRITICAL ANOMALY** and specify the error code."""
+   - **Healthy**: Service has mostly 200 status codes.
+   - **Anomaly**: Service has 5xx or 4xx status codes.
+   - **Comparison**: Compare the health of different services (e.g., "Frontend is healthy, but Payments is failing").
+4. If you see non-200 status codes, report them immediately as a **CRITICAL ANOMALY** for that specific service."""
 
 def query_metrics(query):
     """
-    Queries Grafana Prometheus datasource.
+    Queries Grafana Prometheus datasource using the proxy API.
+    
+    Args:
+        query (str): The PromQL query to execute.
+        
+    Returns:
+        dict: The JSON response from Grafana containing the query results or an error message.
     """
     url = f"{GRAFANA_URL}/api/datasources/proxy/1/api/v1/query"
     params = {"query": query}
@@ -38,11 +45,31 @@ def query_metrics(query):
         return {"status": "error", "message": str(e)}
 
 def run_mcp_tool(tool_name, arguments):
+    """
+    Executes a specific MCP tool.
+    
+    Args:
+        tool_name (str): The name of the tool to run.
+        arguments (dict): The arguments to pass to the tool.
+        
+    Returns:
+        dict: The result of the tool execution.
+    """
     if tool_name == "query_metrics":
         return query_metrics(arguments.get("query"))
     return {"status": "error", "message": f"Unknown tool: {tool_name}"}
 
 def chat_with_ollama(prompt, model="llama3.1"):
+    """
+    Sends a prompt to Ollama and handles tool calls.
+    
+    Args:
+        prompt (str): The user's input prompt.
+        model (str): The Ollama model to use.
+        
+    Returns:
+        tuple: A tuple containing the final response text (str) and a log of tool calls (list).
+    """
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": prompt}
@@ -117,6 +144,17 @@ def chat_with_ollama(prompt, model="llama3.1"):
         return f"Error communicating with Ollama: {str(e)}", []
 
 def chat_with_openai(prompt, api_key, model="gpt-4o"):
+    """
+    Sends a prompt to OpenAI and handles tool calls.
+    
+    Args:
+        prompt (str): The user's input prompt.
+        api_key (str): The OpenAI API key.
+        model (str): The OpenAI model to use.
+        
+    Returns:
+        tuple: A tuple containing the final response text (str) and a log of tool calls (list).
+    """
     client = OpenAI(api_key=api_key)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},

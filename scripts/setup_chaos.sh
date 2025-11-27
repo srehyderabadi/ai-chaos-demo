@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+# This script installs the Litmus ChaosOperator and registers the generic chaos experiments.
+
 echo "Installing Litmus ChaosOperator..."
 kubectl apply -f https://litmuschaos.github.io/litmus/litmus-operator-v3.0.0.yaml
 

@@ -11,6 +11,12 @@ GRAFANA_PASS = os.getenv("GRAFANA_PASS", "admin")
 def query_prometheus(query):
     """
     Query Prometheus datasource in Grafana.
+    
+    Args:
+        query (str): The PromQL query.
+        
+    Returns:
+        dict: The JSON response from Grafana.
     """
     # First, get the datasource ID for Prometheus (assuming it's named 'Prometheus')
     # For simplicity in this demo, we'll assume we can query via the legacy API or proxy.
@@ -31,6 +37,12 @@ def query_prometheus(query):
         return {"error": str(e)}
 
 def list_tools():
+    """
+    Lists the available tools for this MCP server.
+    
+    Returns:
+        list: A list of tool definitions.
+    """
     return [
         {
             "name": "query_metrics",
@@ -49,11 +61,25 @@ def list_tools():
     ]
 
 def handle_call(tool_name, arguments):
+    """
+    Handles a tool execution request.
+    
+    Args:
+        tool_name (str): The name of the tool.
+        arguments (dict): The arguments for the tool.
+        
+    Returns:
+        dict: The result of the tool execution.
+    """
     if tool_name == "query_metrics":
         return query_prometheus(arguments["query"])
     return {"error": "Tool not found"}
 
 def main():
+    """
+    Main loop for the MCP server.
+    Reads JSON-RPC requests from stdin and writes responses to stdout.
+    """
     # Simple stdio JSON-RPC loop for MCP
     while True:
         try:

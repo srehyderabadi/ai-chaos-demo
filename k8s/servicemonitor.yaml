@@ -1,14 +1,18 @@
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
-  name: podinfo
+  name: podinfo-monitor
   namespace: default
   labels:
-    release: monitoring
+    release: monitoring # Must match Prometheus release label
 spec:
   selector:
-    matchLabels:
-      app: podinfo
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - podinfo
+          - backend
   endpoints:
     - port: http
       path: /metrics
@@ -16,3 +20,6 @@ spec:
     - port: http-metrics
       path: /metrics
       interval: 15s
+  namespaceSelector:
+    matchNames:
+      - default

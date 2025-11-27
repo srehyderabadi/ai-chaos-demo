@@ -1,6 +1,7 @@
 import streamlit as st
 from backend import chat_with_ollama, chat_with_openai
 
+# Streamlit App Configuration
 st.set_page_config(page_title="MCP Client", page_icon="🤖")
 
 st.title("🤖 AI Chaos Observability Client")
@@ -27,10 +28,12 @@ with st.sidebar:
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+# Display chat history
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
+# Handle user input
 if prompt := st.chat_input("Analyze the system status..."):
     # Add user message to chat history
     st.session_state.messages.append({"role": "user", "content": prompt})

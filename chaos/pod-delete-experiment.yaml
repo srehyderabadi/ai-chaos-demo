@@ -9,6 +9,7 @@ metadata:
     app.kubernetes.io/component: experiment-job
     app.kubernetes.io/version: 3.0.0
 spec:
+  # Definition of the chaos experiment
   definition:
     scope: Namespaced
     permissions:
@@ -37,27 +38,27 @@ spec:
     image: "litmuschaos/go-runner:3.0.0"
     imagePullPolicy: Always
     args:
-    - -c
-    - ./experiments -name pod-delete
+      - -c
+      - ./experiments -name pod-delete
     command:
-    - /bin/bash
+      - /bin/bash
     env:
-    - name: TOTAL_CHAOS_DURATION
-      value: '15'
-    - name: RAMP_TIME
-      value: ''
-    - name: FORCE
-      value: 'true'
-    - name: CHAOS_INTERVAL
-      value: '5'
-    - name: PODS_AFFECTED_PERC
-      value: ''
-    - name: LIB
-      value: 'litmus'
-    - name: TARGET_PODS
-      value: ''
-    - name: SEQUENCE
-      value: 'parallel'
+      - name: TOTAL_CHAOS_DURATION
+        value: "15"
+      - name: RAMP_TIME
+        value: ""
+      - name: FORCE
+        value: "true"
+      - name: CHAOS_INTERVAL
+        value: "5"
+      - name: PODS_AFFECTED_PERC
+        value: ""
+      - name: LIB
+        value: "litmus"
+      - name: TARGET_PODS
+        value: ""
+      - name: SEQUENCE
+        value: "parallel"
     labels:
       name: pod-delete
       app.kubernetes.io/part-of: litmus

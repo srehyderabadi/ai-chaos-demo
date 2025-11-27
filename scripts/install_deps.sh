@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# This script checks for necessary system dependencies and installs them via Homebrew if missing.
+# It also sets up a Python virtual environment for the AI client.
+
 echo "Checking dependencies..."
 
 if ! command -v brew &> /dev/null; then
@@ -9,12 +12,12 @@ if ! command -v brew &> /dev/null; then
 fi
 
 dependencies=(
-    "k3d"
-    "helm"
-    "kubectl"
-    "k6"
-    "ollama"
-    "python@3.11"
+    "k3d"       # Local Kubernetes
+    "helm"      # Package Manager
+    "kubectl"   # CLI for K8s
+    "k6"        # Load Testing
+    "ollama"    # Local AI
+    "python@3.11" # Python for MCP
 )
 
 for dep in "${dependencies[@]}"; do

@@ -2,6 +2,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import execution from 'k6/execution';
 
+// Configuration
 const duration = __ENV.DURATION || '2m';
 const target = parseInt(__ENV.TARGET) || 100;
 
@@ -20,36 +21,27 @@ let lastLogTime = 0;
 let peakStarted = false;
 
 export default function () {
-  // Logging logic (only VU 1 prints)
-  if (execution.vu.idInTest === 1) {
-    const runTime = new Date() - execution.scenario.startTime;
+  // Scenario 1: Frontend (Healthy) - Port 80 (via Ingress)
+  // 100% Success
+  const resFrontend = http.get('http://localhost');
+  check(resFrontend, {
+    'Frontend 200': (r) => r.status === 200,
+  });
 
-    // Peak starts after 30s
-    if (runTime > 30000 && !peakStarted) {
-      console.log(`🚀 Peak load started! (Duration: ${duration})`);
-      peakStarted = true;
-      lastLogTime = Date.now();
-    }
-
-    // Log every 60s during peak
-    if (peakStarted && (Date.now() - lastLogTime) >= 60000) {
-      console.log(`⏱️  Peak load running for ${Math.floor((Date.now() - lastLogTime) / 1000)}s...`);
-      lastLogTime = Date.now();
-    }
-  }
-
-  // 70% success traffic
-  if (Math.random() < 0.7) {
-    const res = http.get('http://localhost:8080');
-    check(res, {
-      'status is 200': (r) => r.status === 200,
+  // Scenario 2: Backend (Unhealthy) - Port 80/backend (via Ingress)
+  // 50% Success, 50% Error
+  // This simulates a flaky service or one under attack/chaos
+  if (Math.random() < 0.5) {
+    const resBackend = http.get('http://localhost/backend');
+    check(resBackend, {
+      'Backend 200': (r) => r.status === 200,
     });
   } else {
-    // 30% error traffic (500 Internal Server Error)
-    const res = http.get('http://localhost:8080/status/500');
-    check(res, {
-      'status is 500': (r) => r.status === 500,
+    const resBackend = http.get('http://localhost/backend/status/500');
+    check(resBackend, {
+      'Backend 500': (r) => r.status === 500,
     });
   }
+  
   sleep(1);
 }

@@ -6,47 +6,52 @@ This repository contains a hands-on demo for "AI-powered Chaos Observability in 
 
 Ensure you have the following installed on your macOS machine:
 
-- **Docker Desktop** (or Rancher Desktop)
-- **Homebrew**
-- **Ollama** (for local AI models)
-- **K3D** (for local Kubernetes)
-- **Helm** (for package management)
-- **Kubectl** (for cluster interaction)
-- **k6** (for load testing)
-- **Python 3.11+** (for MCP server)
+- **Docker Desktop** (or Rancher Desktop): Required for running containers.
+- **Homebrew**: Package manager for macOS.
+- **Ollama**: For running local AI models. Install via `brew install ollama` or from [ollama.com](https://ollama.com).
+- **K3D**: For creating a local Kubernetes cluster. Install via `brew install k3d`.
+- **Helm**: For managing Kubernetes packages. Install via `brew install helm`.
+- **Kubectl**: For interacting with the Kubernetes cluster. Install via `brew install kubectl`.
+- **k6**: For running load tests. Install via `brew install k6`.
+- **Python 3.11+**: For running the MCP server and AI client.
 
 ## Directory Structure
 
-- `scripts/`: Setup and utility scripts.
-- `k8s/`: Kubernetes manifests for the sample application.
-- `chaos/`: LitmusChaos experiments.
-- `load/`: k6 load testing scripts.
-- `ai/`: MCP server and AI client code.
+- `scripts/`: Contains setup and utility scripts for deploying the environment.
+- `k8s/`: Kubernetes manifests for the sample application (Podinfo) and monitoring resources.
+- `chaos/`: LitmusChaos experiment definitions.
+- `load/`: k6 load testing scripts to simulate traffic.
+- `ai/`: Python code for the MCP server (Grafana interface) and the AI client (Streamlit/CLI).
 
 ## Quick Start
 
-1.  **Install Dependencies**:
+1.  **Deploy Everything**:
+
+    Run the deployment script to set up the cluster, install observability tools, chaos operator, and the application.
 
     ```bash
-    ./scripts/install_deps.sh
+    ./scripts/deploy_all.sh
     ```
 
-2.  **Start Cluster**:
+    This script will:
 
-    ```bash
-    ./scripts/start_cluster.sh
-    ```
+    - Check and install dependencies (Helm, etc.)
+    - Create a K3D cluster named `ai-chaos-demo`
+    - Install the Observability stack (Prometheus, Grafana)
+    - Install the Litmus ChaosOperator
+    - Deploy the sample application (Podinfo)
+    - Pull the necessary Ollama model
 
-3.  **Deploy Stack (Observability + App + Chaos)**:
-
-    ```bash
-    ./scripts/deploy_stack.sh
-    ```
-
-4.  **Run Demo**:
-    Follow the steps in `DEMO_WALKTHROUGH.md`.
+2.  **Run Demo**:
+    Follow the detailed steps in `DEMO_WALKTHROUGH.md` to execute the chaos experiment and analyze it with AI.
 
 ## Notes
 
-- **Chaos**: This demo uses the Litmus ChaosOperator in "Declarative" mode. No ChaosCenter UI is installed to keep the footprint light.
-- **AI**: Uses Ollama running locally. Ensure you have pulled the model (`ollama pull llama3.1`).
+- **Chaos**: This demo uses the Litmus ChaosOperator in "Declarative" mode. We do not install the ChaosCenter UI to keep the resource footprint low.
+- **AI**: Uses Ollama running locally. The default model is `llama3.1`. Ensure you have pulled it using `ollama pull llama3.1`.
+
+## Troubleshooting
+
+- **Ollama Slowness**: If the AI response is slow, ensure you have GPU acceleration enabled for Docker/Ollama. Alternatively, try a smaller model like `tinyllama` or `phi`.
+- **Grafana Access**: If Grafana is not accessible at `http://localhost:3000`, check the service status: `kubectl get svc -n monitoring`. It should be exposed via a LoadBalancer (K3D).
+- **Cluster Issues**: If the cluster is in a bad state, you can delete it with `k3d cluster delete ai-chaos-demo` and re-run `./scripts/deploy_all.sh`.

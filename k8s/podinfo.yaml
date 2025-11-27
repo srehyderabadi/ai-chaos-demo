@@ -66,6 +66,7 @@ spec:
       port: 9898
       targetPort: 9898
 ---
+# Ingress for Frontend (Root)
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

@@ -8,10 +8,19 @@ OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "llama3.1"
 
 def run_mcp_tool(tool_name, arguments):
-    # This function simulates the MCP host calling the MCP server script
-    # In a real scenario, an MCP client would handle this connection.
-    # Here we just spawn the python script as a subprocess and send JSON-RPC.
+    """
+    Simulates the MCP host calling the MCP server script.
     
+    In a real scenario, an MCP client would handle this connection.
+    Here we just spawn the python script as a subprocess and send JSON-RPC.
+    
+    Args:
+        tool_name (str): The name of the tool to execute.
+        arguments (dict): The arguments for the tool.
+        
+    Returns:
+        str: The text content of the tool result or an error message.
+    """
     cmd = [sys.executable, "ai/grafana_mcp.py"]
     process = subprocess.Popen(
         cmd, 
@@ -39,6 +48,13 @@ def run_mcp_tool(tool_name, arguments):
     return "Error executing tool"
 
 def chat_with_ollama(prompt):
+    """
+    Interacts with the Ollama API to process the user prompt.
+    It handles tool calls by executing the local MCP script.
+    
+    Args:
+        prompt (str): The user's input prompt.
+    """
     messages = [
         {
             "role": "system", 
