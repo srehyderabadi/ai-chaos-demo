@@ -1,0 +1,103 @@
+import sys
+import json
+import requests
+import os
+
+# Configuration
+GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost:3000")
+GRAFANA_USER = os.getenv("GRAFANA_USER", "admin")
+GRAFANA_PASS = os.getenv("GRAFANA_PASS", "admin")
+
+def query_prometheus(query):
+    """
+    Query Prometheus datasource in Grafana.
+    """
+    # First, get the datasource ID for Prometheus (assuming it's named 'Prometheus')
+    # For simplicity in this demo, we'll assume we can query via the legacy API or proxy.
+    # A more robust way is to use the /api/ds/query endpoint.
+    
+    url = f"{GRAFANA_URL}/api/datasources/proxy/1/api/v1/query" # Assuming DS ID 1 is Prometheus
+    # If ID 1 fails, we might need to look it up. But for a fresh K3D install, it's usually 1.
+    
+    try:
+        response = requests.get(
+            url, 
+            params={'query': query}, 
+            auth=(GRAFANA_USER, GRAFANA_PASS)
+        )
+        response.raise_for_status()
+        return response.json()
+    except Exception as e:
+        return {"error": str(e)}
+
+def list_tools():
+    return [
+        {
+            "name": "query_metrics",
+            "description": "Query metrics from Grafana/Prometheus using PromQL.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The PromQL query to execute."
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    ]
+
+def handle_call(tool_name, arguments):
+    if tool_name == "query_metrics":
+        return query_prometheus(arguments["query"])
+    return {"error": "Tool not found"}
+
+def main():
+    # Simple stdio JSON-RPC loop for MCP
+    while True:
+        try:
+            line = sys.stdin.readline()
+            if not line:
+                break
+            
+            request = json.loads(line)
+            method = request.get("method")
+            
+            if method == "tools/list":
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request.get("id"),
+                    "result": {
+                        "tools": list_tools()
+                    }
+                }
+            elif method == "tools/call":
+                params = request.get("params", {})
+                tool_name = params.get("name")
+                arguments = params.get("arguments", {})
+                result = handle_call(tool_name, arguments)
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request.get("id"),
+                    "result": {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": json.dumps(result)
+                            }
+                        ]
+                    }
+                }
+            else:
+                continue # Ignore other methods for this simple demo
+            
+            sys.stdout.write(json.dumps(response) + "\n")
+            sys.stdout.flush()
+            
+        except Exception as e:
+            sys.stderr.write(f"Error: {e}\n")
+            sys.stderr.flush()
+
+if __name__ == "__main__":
+    main()

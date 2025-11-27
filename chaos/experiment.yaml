@@ -1,0 +1,56 @@
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  name: podinfo-chaos
+  namespace: default
+spec:
+  appinfo:
+    appns: 'default'
+    applabel: 'app=podinfo'
+    appkind: 'deployment'
+  # It can be true/false
+  annotationCheck: 'true'
+  engineState: 'active'
+  chaosServiceAccount: podinfo-sa
+  experiments:
+    - name: pod-delete
+      spec:
+        components:
+          env:
+            # set chaos duration (in sec) as desired
+            - name: TOTAL_CHAOS_DURATION
+              value: '30'
+            # set chaos interval (in sec) as desired
+            - name: CHAOS_INTERVAL
+              value: '10'
+            # pod failures without a restart
+            - name: FORCE
+              value: 'false'
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: podinfo-sa
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: podinfo-sa
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: podinfo-sa
+subjects:
+- kind: ServiceAccount
+  name: podinfo-sa
+  namespace: default
+roleRef:
+  kind: ClusterRole
+  name: podinfo-sa
+  apiGroup: rbac.authorization.k8s.io
