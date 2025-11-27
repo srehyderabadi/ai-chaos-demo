@@ -90,7 +90,25 @@ def main():
             request = json.loads(line)
             method = request.get("method")
             
-            if method == "tools/list":
+            if method == "initialize":
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request.get("id"),
+                    "result": {
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {
+                            "tools": {}
+                        },
+                        "serverInfo": {
+                            "name": "grafana-mcp",
+                            "version": "0.1.0"
+                        }
+                    }
+                }
+            elif method == "notifications/initialized":
+                # Client acknowledging initialization
+                continue
+            elif method == "tools/list":
                 response = {
                     "jsonrpc": "2.0",
                     "id": request.get("id"),

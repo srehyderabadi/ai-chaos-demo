@@ -8,26 +8,13 @@ First, ask me which Operating System I am using (Mac Intel, Mac M1/M2, Linux, or
 - If Windows: Use PowerShell for installations and script execution. Suggest `winget` or `choco` if needed.
 
 **Phase 2: Project Structure**
-Create the following directory structure:
+**Common Structure (All OS):**
 
 ```text
 ai-chaos-demo/
 ├── README.md
 ├── DEMO_WALKTHROUGH.md
 ├── requirements.txt
-├── scripts/
-│   ├── deploy_all.sh
-│   ├── setup_k3d.sh
-│   ├── setup_observability.sh
-│   ├── setup_chaos.sh
-│   ├── setup_app.sh
-│   ├── install_deps.sh
-  ├── deploy_all.ps1
-  ├── setup_k3d.ps1
-  ├── setup_observability.ps1
-  ├── setup_chaos.ps1
-  ├── setup_app.ps1
-  └── install_deps.ps1
 ├── k8s/
 │   ├── podinfo.yaml
 │   ├── servicemonitor.yaml
@@ -43,6 +30,32 @@ ai-chaos-demo/
     ├── backend.py
     ├── client.py
     └── grafana_mcp.py
+```
+
+**If Mac/Linux:**
+Add these scripts to `scripts/`:
+
+```text
+├── scripts/
+│   ├── deploy_all.sh
+│   ├── setup_k3d.sh
+│   ├── setup_observability.sh
+│   ├── setup_chaos.sh
+│   ├── setup_app.sh
+│   └── install_deps.sh
+```
+
+**If Windows:**
+Add these scripts to `scripts/`:
+
+```text
+├── scripts/
+│   ├── deploy_all.ps1
+│   ├── setup_k3d.ps1
+│   ├── setup_observability.ps1
+│   ├── setup_chaos.ps1
+│   ├── setup_app.ps1
+│   └── install_deps.ps1
 ```
 
 **Phase 3: File Content Generation**
@@ -137,4 +150,4 @@ If the user selects Windows, generate these PowerShell equivalents:
 - **ai/grafana_mcp.py**: Implement a basic MCP server class that exposes `query_metrics` via stdio (JSON-RPC) for future extensibility.
 
 **Phase 4: Final Instructions**
-Once created, instruct the user to run `pip install -r requirements.txt` and then `./scripts/deploy_all.sh` to start.
+Once created, instruct the user to run `pip install -r requirements.txt` and then `./scripts/deploy_all.sh` (or `.\scripts\deploy_all.ps1` on Windows) to start.

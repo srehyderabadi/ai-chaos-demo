@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "grafana": {
+      "command": "python3",
+      "args": [
+        "/Users/vinaygattu/Ga2_space/code/silicon_labs_29_nov/anti_gravity/ai-chaos-demo/ai/grafana_mcp.py"
+      ],
+      "env": {
+        "GRAFANA_URL": "http://localhost:3000",
+        "GRAFANA_USER": "admin",
+        "GRAFANA_PASS": "admin"
+      }
+    }
+  }
+}
