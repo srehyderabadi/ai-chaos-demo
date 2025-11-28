@@ -78,8 +78,8 @@ Populate the files with the content below.
   {
     "mcpServers": {
       "grafana": {
-        "command": "python3",
-        "args": ["/absolute/path/to/ai-chaos-demo/ai/grafana_mcp.py"],
+        "command": ".venv/bin/python",
+        "args": ["ai/grafana_mcp.py"],
         "env": {
           "GRAFANA_URL": "http://localhost:3000",
           "GRAFANA_USER": "admin",

@@ -44,7 +44,16 @@ kubectl apply -f chaos/experiment.yaml
 
 _Action: Watch the Grafana dashboard. You should see a dip in success rate, a spike in 500 errors, or increased latency._
 
-### Step 3: AI Analysis
+### Step 4. Connect MCP Superassistant (Optional)
+
+If you want to use the Chrome Extension:
+
+1.  Run the proxy: `./scripts/run_mcp_proxy.sh` (or `.ps1` on Windows).
+2.  Copy the SSE URL.
+3.  Open the MCP Superassistant extension settings.
+4.  Add a new connection with the copied URL.
+
+### Step 5: AI Analysis
 
 Now, act as the SRE who needs to understand what happened. Run the AI client to analyze the system.
 

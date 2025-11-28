@@ -21,7 +21,27 @@ Ensure you have the following installed on your macOS machine:
 - `k8s/`: Kubernetes manifests for the sample application (Podinfo) and monitoring resources.
 - `chaos/`: LitmusChaos experiment definitions.
 - `load/`: k6 load testing scripts to simulate traffic.
-- `ai/`: Python code for the MCP server (Grafana interface) and the AI client (Streamlit/CLI).
+- `ai/`: Python code for the MCP server (Grafana interface)
+
+### 4. Connect MCP Superassistant (Chrome Extension)
+
+To use the **MCP Superassistant** Chrome extension, you need to run a local proxy:
+
+**Mac/Linux:**
+
+```bash
+./scripts/run_mcp_proxy.sh
+```
+
+**Windows:**
+
+```powershell
+.\scripts\run_mcp_proxy.ps1
+```
+
+Copy the **SSE URL** (e.g., `http://localhost:8080/sse`) printed by the script and paste it into the extension's configuration.
+
+### 5. Run the AI Client (Streamlit)/CLI).
 
 ## Quick Start
 
