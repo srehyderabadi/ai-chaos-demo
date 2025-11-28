@@ -51,13 +51,13 @@ Now, act as the SRE who needs to understand what happened. Run the AI client to 
 **Option A: CLI Client**
 
 ```bash
-python3 ai/client.py "Analyze the current system status. Are there any anomalies in the http request rates?"
+./scripts/run_ai.sh "Analyze the current system status. Are there any anomalies?"
 ```
 
 **Option B: Streamlit UI**
 
 ```bash
-streamlit run ai/app.py
+./scripts/run_ai.sh --ui
 ```
 
 _Open the UI in your browser and type the prompt there._
@@ -69,6 +69,29 @@ _Open the UI in your browser and type the prompt there._
 3.  The MCP Server (running locally) queries Grafana/Prometheus.
 4.  The metrics are returned to Ollama.
 5.  Ollama interprets the data and explains that there was a drop in traffic or availability, identifying the anomaly.
+
+### Effective Demo Prompts
+
+Use these prompts to demonstrate the AI's capabilities during the chaos experiment:
+
+1.  **General Health Check**:
+
+    > "How is the system health right now? Are there any anomalies?"
+    > _(Expected: Reports critical availability issue with backend replicas)_
+
+2.  **Availability Specific**:
+
+    > "Are all backend replicas running? Compare available vs spec."
+    > _(Expected: Explicitly states "Backend: 1/2 replicas available")_
+
+3.  **Root Cause Analysis**:
+
+    > "Why is the backend service failing? Check for errors and availability."
+    > _(Expected: Identifies that while error rates might be low (if traffic is low), the pod count is insufficient)_
+
+4.  **Traffic & Impact**:
+    > "Is there any downtime or error spike in the last 5 minutes?"
+    > _(Expected: Reports the 500 errors if traffic was hitting the dying pods, or the lack of availability)_
 
 ### Step 4: Cleanup
 

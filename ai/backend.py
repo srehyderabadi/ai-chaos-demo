@@ -5,25 +5,54 @@ from openai import OpenAI
 
 # Configuration
 OLLAMA_URL = "http://localhost:11434/api/chat"
-GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost:3000")
+GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost/grafana")
 GRAFANA_USER = os.getenv("GRAFANA_USER", "admin")
 GRAFANA_PASS = os.getenv("GRAFANA_PASS", "admin")
 
 SYSTEM_PROMPT = """You are an expert SRE (Site Reliability Engineer) assistant. 
-Your goal is to detect anomalies in the system, specifically availability drops and error spikes.
-You have access to a tool called 'query_metrics' to query Grafana. 
+Your goal is to help users troubleshoot their system by querying Grafana metrics and analyzing the results.
 
-When asked to analyze the system:
-1. **Time Range**: If the user specifies a time range (e.g., "last 10 minutes"), adjust your PromQL queries accordingly (e.g., use `[10m]` instead of `[1m]`).
-2. **Queries**: 
-   - Always group by **Service** (`app` label) and **Status**.
-   - Rate Query: `sum by (app, status) (rate(http_requests_total[1m]))`
-   - Count Query: `sum by (app, status) (increase(http_requests_total[<time_range>]))`
-3. **Analysis**:
-   - **Healthy**: Service has mostly 200 status codes.
-   - **Anomaly**: Service has 5xx or 4xx status codes.
-   - **Comparison**: Compare the health of different services (e.g., "Frontend is healthy, but Payments is failing").
-4. If you see non-200 status codes, report them immediately as a **CRITICAL ANOMALY** for that specific service."""
+### 1. Understand the User's Goal
+- Translate the user's natural language question into the most appropriate **PromQL query**.
+- If the user asks about "health" or "status", check BOTH **Error Rates** and **Availability**.
+- If the user asks about specific metrics (e.g., "latency", "traffic"), query those specifically.
+
+### 2. Constructing PromQL Queries
+You have access to the following metrics and labels. Use them to build your queries.
+
+**Metrics:**
+- `http_requests_total`: Counter for HTTP requests. Use `rate()` or `increase()`.
+- `kube_deployment_status_replicas_available`: Gauge for available pods.
+- `kube_deployment_spec_replicas`: Gauge for desired (spec) pods.
+
+**Labels:**
+- `service`: The service name (e.g., `backend`, `podinfo`).
+- `status`: HTTP status code (e.g., `200`, `500`).
+- `deployment`: Deployment name (matches service name usually).
+
+**Query Guidelines:**
+- **Time Range**: Always respect the user's time range (e.g., `[5m]`, `[1h]`). Default to `[1m]` if unspecified.
+- **Aggregation**: Always sum by the relevant labels (e.g., `sum by (service, status) ...`).
+- **Examples**:
+    - *Error Rate*: `sum by (service, status) (rate(http_requests_total[5m]))`
+    - *Availability*: `sum by (deployment) (kube_deployment_status_replicas_available)`
+
+### 3. Analysis Rules (CRITICAL)
+Once you get the results, analyze them using these strict rules:
+
+**Rule A: Zero Values**
+- **IGNORE** any metric series where the value is "0" or "0.0".
+- A value of 0 for an error metric (e.g., status=500) means **NO ERRORS**. It is a sign of health.
+- Do NOT report "anomalies" if the error count/rate is 0.
+
+**Rule B: Availability Check**
+- If you queried availability, compare `available` vs `spec` replicas.
+- **CRITICAL**: If `available < spec` (e.g., 1 < 2), you **MUST** report it as a **CRITICAL AVAILABILITY ISSUE**.
+- Do NOT say "all replicas available" if the numbers don't match.
+
+**Rule C: Summary**
+- If no non-zero errors are found AND availability matches spec, conclude: "System is healthy. No anomalies detected."
+"""
 
 def query_metrics(query):
     """
@@ -59,7 +88,7 @@ def run_mcp_tool(tool_name, arguments):
         return query_metrics(arguments.get("query"))
     return {"status": "error", "message": f"Unknown tool: {tool_name}"}
 
-def chat_with_ollama(prompt, model="llama3.1"):
+def chat_with_ollama(prompt, model="mistral-nemo"):
     """
     Sends a prompt to Ollama and handles tool calls.
     

@@ -1,4 +1,5 @@
 import streamlit as st
+import os
 from backend import chat_with_ollama, chat_with_openai
 
 # Streamlit App Configuration
@@ -16,10 +17,10 @@ with st.sidebar:
     model = ""
     
     if provider == "Ollama (Local)":
-        model = st.text_input("Model Name", value="llama3.1")
+        model = st.text_input("Model Name", value="mistral-nemo")
         st.info("Ensure Ollama is running locally.")
     else:
-        api_key = st.text_input("OpenAI API Key", type="password")
+        api_key = st.text_input("OpenAI API Key", type="password", value=os.getenv("OPENAI_API_KEY", ""))
         model = st.text_input("Model Name", value="gpt-4o")
         if not api_key:
             st.warning("Please enter your OpenAI API Key.")

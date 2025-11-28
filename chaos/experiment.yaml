@@ -20,13 +20,13 @@ spec:
           env:
             # set chaos duration (in sec) as desired
             - name: TOTAL_CHAOS_DURATION
-              value: "30"
+              value: "120"
             # set chaos interval (in sec) as desired
             - name: CHAOS_INTERVAL
-              value: "10"
+              value: "30"
             # pod failures without a restart
             - name: FORCE
-              value: "false"
+              value: "true"
 ---
 # Service Account for Chaos
 apiVersion: v1

@@ -17,7 +17,7 @@ helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
   --version 79.8.2 \
   --set grafana.service.type=ClusterIP \
   --set grafana.adminPassword=admin \
-  --set "grafana.grafana\.ini.server.root_url=%(protocol)s://%(domain)s:%(http_port)s/grafana/" \
+  --set "grafana.grafana\.ini.server.root_url=http://localhost/grafana/" \
   --set "grafana.grafana\.ini.server.serve_from_sub_path=true"
 
 echo "Applying Grafana Ingress..."

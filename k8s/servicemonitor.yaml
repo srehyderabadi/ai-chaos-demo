@@ -16,10 +16,10 @@ spec:
   endpoints:
     - port: http
       path: /metrics
-      interval: 15s
+      interval: 5s
     - port: http-metrics
       path: /metrics
-      interval: 15s
+      interval: 5s
   namespaceSelector:
     matchNames:
       - default

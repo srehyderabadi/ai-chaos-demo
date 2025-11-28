@@ -3,8 +3,7 @@ kind: Ingress
 metadata:
   name: grafana
   namespace: monitoring
-  annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: monitoring-strip-prefix@kubernetescrd
+  annotations: {}
 spec:
   rules:
     - http:
