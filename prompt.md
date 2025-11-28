@@ -25,7 +25,10 @@ ai-chaos-demo/
 │   ├── experiment.yaml
 │   └── pod-delete-experiment.yaml
 ├── load/
-│   └── test.js
+│   ├── test.js
+│   └── healthy_load.js
+├── scripts/
+│   └── run_ai.sh
 └── ai/
     ├── app.py
     ├── backend.py

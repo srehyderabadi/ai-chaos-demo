@@ -54,7 +54,14 @@ Now, act as the SRE who needs to understand what happened. Run the AI client to 
 ./scripts/run_ai.sh "Analyze the current system status. Are there any anomalies?"
 ```
 
-**Option B: Streamlit UI**
+**Option B: OpenAI Provider (CLI)**
+
+```bash
+export OPENAI_API_KEY="sk-..."
+./scripts/run_ai.sh "Analyze the current system status." --provider openai
+```
+
+**Option C: Streamlit UI**
 
 ```bash
 ./scripts/run_ai.sh --ui
