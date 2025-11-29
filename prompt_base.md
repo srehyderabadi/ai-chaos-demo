@@ -48,7 +48,8 @@ Create scripts to:
 
 - **Tech Stack**: Python, Streamlit, OpenAI SDK (compatible with Ollama).
 - **Core Logic (`backend.py`)**:
-  - Implement a function `query_metrics(promql_query)` that queries the Grafana API.
+  - Implement a `get_mcp_client()` function to initialize the `MCPClient` with `grafana_mcp.py`.
+  - Use `MCPClient` to execute tools (like `query_metrics`) exposed by the MCP server.
   - Implement a System Prompt that guides the AI to:
     1.  Translate user questions to PromQL (checking error rates and availability).
     2.  Analyze results (Ignore zero errors; Flag availability < spec as CRITICAL).
@@ -58,3 +59,32 @@ Create scripts to:
 **4. Documentation**
 
 - **README.md**: Setup instructions (`./scripts/deploy_all.sh`) and usage guide.
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    %% Load‑test generates traffic against the demo app
+    subgraph Load_Test
+        k6[k6 Load Test] --> app[Podinfo Application]
+    end
+
+    %% Chaos experiment can disrupt the app at any time
+    subgraph Chaos
+        chaos[LitmusChaos Experiment] -.-> app
+    end
+
+    %% Monitoring stack: the app pushes metrics to Grafana, which are visualised in the UI
+    subgraph Monitoring
+        app --> grafana[Grafana Server]
+        grafana --> ui[Streamlit UI - app.py]
+    end
+
+    %% AI analysis loop
+    subgraph AI_Analysis
+        ui -- User Query --> backend[Backend Logic]
+        backend --> mcp_client[MCP Client]
+        mcp_client -->|MCP Protocol| grafana_mcp[Grafana MCP Server]
+        grafana_mcp -->|HTTP Query| grafana
+    end
+```

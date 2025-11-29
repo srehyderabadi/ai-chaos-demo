@@ -4,6 +4,35 @@ This repository contains a hands-on demo for "AI-powered Chaos Observability in 
 
 ## Prerequisites
 
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    %% Load‑test generates traffic against the demo app
+    subgraph Load_Test
+        k6[k6 Load Test] --> app[Podinfo Application]
+    end
+
+    %% Chaos experiment can disrupt the app at any time
+    subgraph Chaos
+        chaos[LitmusChaos Experiment] -.-> app
+    end
+
+    %% Monitoring stack: the app pushes metrics to Grafana, which are visualised in the UI
+    subgraph Monitoring
+        app --> grafana[Grafana Server]
+        grafana --> ui[Streamlit UI - app.py]
+    end
+
+    %% AI analysis loop
+    subgraph AI_Analysis
+        ui -- User Query --> backend[Backend Logic]
+        backend --> mcp_client[MCP Client]
+        mcp_client -->|MCP Protocol| grafana_mcp[Grafana MCP Server]
+        grafana_mcp -->|HTTP Query| grafana
+    end
+```
+
 Ensure you have the following installed on your macOS machine:
 
 - **Docker Desktop** (or Rancher Desktop): Required for running containers.

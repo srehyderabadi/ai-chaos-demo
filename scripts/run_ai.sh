@@ -17,7 +17,8 @@ if [ ! -d "$VENV_DIR" ]; then
     "$VENV_DIR/bin/pip" install -r requirements.txt
 else
     # Optional: Check if requirements are installed (simple check)
-    if ! "$VENV_DIR/bin/pip" freeze | grep -q "requests"; then
+    # Check for both requests (base) and streamlit (UI) to ensure all deps are present
+    if ! "$VENV_DIR/bin/pip" freeze | grep -q "requests" || ! "$VENV_DIR/bin/pip" freeze | grep -q "streamlit"; then
          echo "Installing dependencies..."
          "$VENV_DIR/bin/pip" install -r requirements.txt
     fi

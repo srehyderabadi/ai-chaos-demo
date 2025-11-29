@@ -13,6 +13,36 @@ Run the following command to set up the entire environment (Cluster, Observabili
 **Verify Access:**
 
 - **Grafana**: [http://localhost:3000](http://localhost:3000) (User: `admin`, Password: `admin`)
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    %% Load‑test generates traffic against the demo app
+    subgraph Load_Test
+        k6[k6 Load Test] --> app[Podinfo Application]
+    end
+
+    %% Chaos experiment can disrupt the app at any time
+    subgraph Chaos
+        chaos[LitmusChaos Experiment] -.-> app
+    end
+
+    %% Monitoring stack: the app pushes metrics to Grafana, which are visualised in the UI
+    subgraph Monitoring
+        app --> grafana[Grafana Server]
+        grafana --> ui[Streamlit UI - app.py]
+    end
+
+    %% AI analysis loop
+    subgraph AI_Analysis
+        ui -- User Query --> backend[Backend Logic]
+        backend --> mcp_client[MCP Client]
+        mcp_client -->|MCP Protocol| grafana_mcp[Grafana MCP Server]
+        grafana_mcp -->|HTTP Query| grafana
+    end
+```
+
 - **Podinfo (Frontend)**: [http://localhost](http://localhost)
 - **Backend API**: [http://localhost/backend](http://localhost/backend)
 

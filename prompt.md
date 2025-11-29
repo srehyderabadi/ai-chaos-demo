@@ -15,7 +15,6 @@ ai-chaos-demo/
 ├── README.md
 ├── DEMO_WALKTHROUGH.md
 ├── requirements.txt
-├── mcp-proxy-config.json
 ├── test_grafana_connection.py
 ├── k8s/
 │   ├── podinfo.yaml
@@ -34,7 +33,37 @@ ai-chaos-demo/
     ├── app.py
     ├── backend.py
     ├── client.py
+    ├── mcp_client.py
     └── grafana_mcp.py
+```
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    %% Load‑test generates traffic against the demo app
+    subgraph Load_Test
+        k6[k6 Load Test] --> app[Podinfo Application]
+    end
+
+    %% Chaos experiment can disrupt the app at any time
+    subgraph Chaos
+        chaos[LitmusChaos Experiment] -.-> app
+    end
+
+    %% Monitoring stack: the app pushes metrics to Grafana, which are visualised in the UI
+    subgraph Monitoring
+        app --> grafana[Grafana Server]
+        grafana --> ui[Streamlit UI - app.py]
+    end
+
+    %% AI analysis loop
+    subgraph AI_Analysis
+        ui -- User Query --> backend[Backend Logic]
+        backend --> mcp_client[MCP Client]
+        mcp_client -->|MCP Protocol| grafana_mcp[Grafana MCP Server]
+        grafana_mcp -->|HTTP Query| grafana
+    end
 ```
 
 **If Mac/Linux:**
@@ -69,51 +98,57 @@ Populate the files with the content below.
 **1. Root Files**
 
 - **requirements.txt**:
+
   ```text
   requests
   streamlit
   openai
   ```
-- **mcp-proxy-config.json**:
-  ```json
-  {
-    "mcpServers": {
-      "grafana": {
-        "command": ".venv/bin/python",
-        "args": ["ai/grafana_mcp.py"],
-        "env": {
-          "GRAFANA_URL": "http://localhost:3000",
-          "GRAFANA_USER": "admin",
-          "GRAFANA_PASS": "admin"
-        }
-      }
-    }
-  }
-  ```
+
 - **test_grafana_connection.py**:
 
   ```python
   import sys
   import os
+  import json
 
-  # Add the current directory to sys.path so we can import ai.backend
-  sys.path.append(os.getcwd())
+  # Add the ai directory to sys.path
+  sys.path.append(os.path.join(os.getcwd(), "ai"))
 
-  from ai.backend import query_metrics
+  from mcp_client import MCPClient
 
   def test_connection():
-      print("Testing Grafana connection...")
-      # Simple query to check if Prometheus is up
-      query = "up"
-      result = query_metrics(query)
+      print("Testing Grafana connection via MCP...")
 
-      if result.get("status") == "success":
-          print("✅ Connection successful!")
-          print(f"Data received: {str(result['data'])[:100]}...")
-      else:
-          print("❌ Connection failed!")
-          print(f"Error: {result.get('message')}")
+      # Path to the MCP server script
+      script_dir = os.path.join(os.getcwd(), "ai")
+      mcp_script = os.path.join(script_dir, "grafana_mcp.py")
+
+      client = MCPClient(sys.executable, [mcp_script])
+
+      try:
+          client.start()
+          client.initialize()
+
+          # Simple query to check if Prometheus is up
+          query = "up"
+          result = client.call_tool("query_metrics", {"query": query})
+
+          if "error" in result:
+              print("❌ Connection failed!")
+              print(f"Error: {result['error']}")
+              sys.exit(1)
+          else:
+              print("✅ Connection successful!")
+              # The result from grafana_mcp is the direct JSON response from Grafana
+              # It might be a dict or a string depending on how it's returned
+              print(f"Data received: {str(result)[:100]}...")
+
+      except Exception as e:
+          print(f"❌ Connection failed with exception: {e}")
           sys.exit(1)
+      finally:
+          client.close()
 
   if __name__ == "__main__":
       test_connection()
@@ -286,13 +321,12 @@ If the user selects Windows, generate these PowerShell equivalents:
   import requests
   import json
   import os
+  import sys
   from openai import OpenAI
+  from mcp_client import MCPClient
 
   # Configuration
   OLLAMA_URL = "http://localhost:11434/api/chat"
-  GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost/grafana")
-  GRAFANA_USER = os.getenv("GRAFANA_USER", "admin")
-  GRAFANA_PASS = os.getenv("GRAFANA_PASS", "admin")
 
   SYSTEM_PROMPT = """You are an expert SRE (Site Reliability Engineer) assistant.
   Your goal is to help users troubleshoot their system by querying Grafana metrics and analyzing the results.
@@ -339,82 +373,60 @@ If the user selects Windows, generate these PowerShell equivalents:
   - If no non-zero errors are found AND availability matches spec, conclude: "System is healthy. No anomalies detected."
   """
 
-  def query_metrics(query):
-      """
-      Queries Grafana Prometheus datasource using the proxy API.
+  def get_mcp_client():
+      """Initializes and returns the MCP client."""
+      # Path to the MCP server script
+      script_dir = os.path.dirname(os.path.abspath(__file__))
+      mcp_script = os.path.join(script_dir, "grafana_mcp.py")
 
-      Args:
-          query (str): The PromQL query to execute.
+      client = MCPClient(sys.executable, [mcp_script])
+      client.start()
+      client.initialize()
+      return client
 
-      Returns:
-          dict: The JSON response from Grafana containing the query results or an error message.
-      """
-      url = f"{GRAFANA_URL}/api/datasources/proxy/1/api/v1/query"
-      params = {"query": query}
-      try:
-          response = requests.get(url, auth=(GRAFANA_USER, GRAFANA_PASS), params=params)
-          response.raise_for_status()
-          return {"status": "success", "data": response.json()["data"]}
-      except Exception as e:
-          return {"status": "error", "message": str(e)}
+  def convert_mcp_tool_to_ollama(tool):
+      """Converts an MCP tool definition to Ollama format."""
+      return {
+          "type": "function",
+          "function": {
+              "name": tool["name"],
+              "description": tool["description"],
+              "parameters": tool["input_schema"]
+          }
+      }
 
-  def run_mcp_tool(tool_name, arguments):
-      """
-      Executes a specific MCP tool.
-
-      Args:
-          tool_name (str): The name of the tool to run.
-          arguments (dict): The arguments to pass to the tool.
-
-      Returns:
-          dict: The result of the tool execution.
-      """
-      if tool_name == "query_metrics":
-          return query_metrics(arguments.get("query"))
-      return {"status": "error", "message": f"Unknown tool: {tool_name}"}
+  def convert_mcp_tool_to_openai(tool):
+      """Converts an MCP tool definition to OpenAI format."""
+      return {
+          "type": "function",
+          "function": {
+              "name": tool["name"],
+              "description": tool["description"],
+              "parameters": tool["input_schema"]
+          }
+      }
 
   def chat_with_ollama(prompt, model="mistral-nemo"):
       """
-      Sends a prompt to Ollama and handles tool calls.
-
-      Args:
-          prompt (str): The user's input prompt.
-          model (str): The Ollama model to use.
-
-      Returns:
-          tuple: A tuple containing the final response text (str) and a log of tool calls (list).
+      Sends a prompt to Ollama and handles tool calls via MCP.
       """
-      messages = [
-          {"role": "system", "content": SYSTEM_PROMPT},
-          {"role": "user", "content": prompt}
-      ]
-
-      payload = {
-          "model": model,
-          "messages": messages,
-          "stream": False,
-          "tools": [
-              {
-                  "type": "function",
-                  "function": {
-                      "name": "query_metrics",
-                      "description": "Query Grafana metrics using PromQL",
-                      "parameters": {
-                          "type": "object",
-                          "properties": {
-                              "query": {
-                                  "type": "string",
-                                  "description": "The PromQL query to execute"
-                              }
-                          },
-                          "required": ["query"]
-                      }
-                  }
-              }
-          ]
-      }
-
+      client = get_mcp_client()
       try:
+          mcp_tools = client.list_tools()
+          ollama_tools = [convert_mcp_tool_to_ollama(t) for t in mcp_tools]
+
+          messages = [
+              {"role": "system", "content": SYSTEM_PROMPT},
+              {"role": "user", "content": prompt}
+          ]
+
+          payload = {
+              "model": model,
+              "messages": messages,
+              "stream": False,
+              "tools": ollama_tools
+          }
+
           response = requests.post(OLLAMA_URL, json=payload)
           response_json = response.json()
 
@@ -434,7 +446,8 @@ If the user selects Windows, generate these PowerShell equivalents:
 
                   tool_calls_log.append({"name": function_name, "args": arguments})
 
-                  tool_result = run_mcp_tool(function_name, arguments)
+                  # Execute tool via MCP
+                  tool_result = client.call_tool(function_name, arguments)
                   tool_calls_log.append({"result": tool_result})
 
                   # Add tool result to conversation
@@ -446,7 +459,7 @@ If the user selects Windows, generate these PowerShell equivalents:
 
               # Second call to get final answer
               payload["messages"] = messages
-              del payload["tools"] # Remove tools for final response to avoid loops
+              del payload["tools"]
 
               final_response = requests.post(OLLAMA_URL, json=payload)
               final_json = final_response.json()
@@ -456,50 +469,28 @@ If the user selects Windows, generate these PowerShell equivalents:
 
       except Exception as e:
           return f"Error communicating with Ollama: {str(e)}", []
+      finally:
+          client.close()
 
   def chat_with_openai(prompt, api_key, model="gpt-4o"):
       """
-      Sends a prompt to OpenAI and handles tool calls.
-
-      Args:
-          prompt (str): The user's input prompt.
-          api_key (str): The OpenAI API key.
-          model (str): The OpenAI model to use.
-
-      Returns:
-          tuple: A tuple containing the final response text (str) and a log of tool calls (list).
+      Sends a prompt to OpenAI and handles tool calls via MCP.
       """
-      client = OpenAI(api_key=api_key)
-      messages = [
-          {"role": "system", "content": SYSTEM_PROMPT},
-          {"role": "user", "content": prompt}
-      ]
-
-      tools = [
-          {
-              "type": "function",
-              "function": {
-                  "name": "query_metrics",
-                  "description": "Query Grafana metrics using PromQL",
-                  "parameters": {
-                      "type": "object",
-                      "properties": {
-                          "query": {
-                              "type": "string",
-                              "description": "The PromQL query to execute"
-                          }
-                      },
-                      "required": ["query"]
-                  }
-              }
-          }
-      ]
-
+      client = get_mcp_client()
       try:
-          response = client.chat.completions.create(
+          mcp_tools = client.list_tools()
+          openai_tools = [convert_mcp_tool_to_openai(t) for t in mcp_tools]
+
+          openai_client = OpenAI(api_key=api_key)
+          messages = [
+              {"role": "system", "content": SYSTEM_PROMPT},
+              {"role": "user", "content": prompt}
+          ]
+
+          response = openai_client.chat.completions.create(
               model=model,
               messages=messages,
-              tools=tools
+              tools=openai_tools
           )
 
           message = response.choices[0].message
@@ -515,7 +506,8 @@ If the user selects Windows, generate these PowerShell equivalents:
 
                   tool_calls_log.append({"name": function_name, "args": arguments})
 
-                  tool_result = run_mcp_tool(function_name, arguments)
+                  # Execute tool via MCP
+                  tool_result = client.call_tool(function_name, arguments)
                   tool_calls_log.append({"result": tool_result})
 
                   messages.append({
@@ -525,7 +517,7 @@ If the user selects Windows, generate these PowerShell equivalents:
                       "content": json.dumps(tool_result)
                   })
 
-              final_response = client.chat.completions.create(
+              final_response = openai_client.chat.completions.create(
                   model=model,
                   messages=messages
               )
@@ -535,6 +527,8 @@ If the user selects Windows, generate these PowerShell equivalents:
 
       except Exception as e:
           return f"Error communicating with OpenAI: {str(e)}", []
+      finally:
+          client.close()
   ```
 
 - **ai/client.py**:
@@ -592,6 +586,157 @@ If the user selects Windows, generate these PowerShell equivalents:
       main()
   ```
 
+- **ai/mcp_client.py**:
+
+  ```python
+  import subprocess
+  import json
+  import os
+  import sys
+
+  class MCPClient:
+      def __init__(self, command, args=None):
+          """
+          Initializes the MCP Client.
+
+          Args:
+              command (str): The command to run the MCP server (e.g., "python").
+              args (list): List of arguments for the command (e.g., ["path/to/server.py"]).
+          """
+          self.command = command
+          self.args = args if args else []
+          self.process = None
+          self.request_id = 0
+
+      def start(self):
+          """Starts the MCP server subprocess."""
+          cmd = [self.command] + self.args
+          try:
+              self.process = subprocess.Popen(
+                  cmd,
+                  stdin=subprocess.PIPE,
+                  stdout=subprocess.PIPE,
+                  stderr=sys.stderr, # Forward stderr to parent stderr
+                  text=True,
+                  bufsize=1 # Line buffered
+              )
+          except Exception as e:
+              raise RuntimeError(f"Failed to start MCP server: {e}")
+
+      def _send_request(self, method, params=None):
+          """Sends a JSON-RPC request to the server."""
+          if not self.process:
+              raise RuntimeError("MCP server is not running.")
+
+          self.request_id += 1
+          request = {
+              "jsonrpc": "2.0",
+              "id": self.request_id,
+              "method": method
+          }
+          if params:
+              request["params"] = params
+
+          try:
+              json_str = json.dumps(request) + "\n"
+              self.process.stdin.write(json_str)
+              self.process.stdin.flush()
+          except Exception as e:
+              raise RuntimeError(f"Failed to send request: {e}")
+
+          return self.request_id
+
+      def _read_response(self, expected_id):
+          """Reads a JSON-RPC response from the server."""
+          if not self.process:
+              raise RuntimeError("MCP server is not running.")
+
+          while True:
+              line = self.process.stdout.readline()
+              if not line:
+                  raise RuntimeError("MCP server closed connection unexpectedly.")
+
+              try:
+                  response = json.loads(line)
+                  if response.get("id") == expected_id:
+                      if "error" in response:
+                          raise RuntimeError(f"MCP Error: {response['error']}")
+                      return response.get("result")
+                  # Ignore notifications or responses to other requests for now
+              except json.JSONDecodeError:
+                  continue # Skip invalid JSON
+
+      def initialize(self):
+          """Sends the initialize request."""
+          req_id = self._send_request("initialize", {
+              "protocolVersion": "2024-11-05",
+              "capabilities": {},
+              "clientInfo": {
+                  "name": "python-mcp-client",
+                  "version": "0.1.0"
+              }
+          })
+          result = self._read_response(req_id)
+
+          # Send initialized notification
+          self._send_notification("notifications/initialized")
+          return result
+
+      def _send_notification(self, method, params=None):
+          """Sends a JSON-RPC notification."""
+          if not self.process:
+              return
+
+          notification = {
+              "jsonrpc": "2.0",
+              "method": method
+          }
+          if params:
+              notification["params"] = params
+
+          try:
+              json_str = json.dumps(notification) + "\n"
+              self.process.stdin.write(json_str)
+              self.process.stdin.flush()
+          except Exception:
+              pass # Notifications are fire-and-forget
+
+      def list_tools(self):
+          """Lists available tools."""
+          req_id = self._send_request("tools/list")
+          result = self._read_response(req_id)
+          return result.get("tools", [])
+
+      def call_tool(self, name, arguments):
+          """Calls a tool."""
+          req_id = self._send_request("tools/call", {
+              "name": name,
+              "arguments": arguments
+          })
+          result = self._read_response(req_id)
+
+          # MCP spec says result content is a list of content objects
+          content_list = result.get("content", [])
+          # For simplicity, we'll join text content
+          output = ""
+          for item in content_list:
+              if item.get("type") == "text":
+                  output += item.get("text", "")
+
+          # Try to parse as JSON if it looks like it
+          try:
+              return json.loads(output)
+          except:
+              return output
+
+      def close(self):
+          """Terminates the MCP server."""
+          if self.process:
+              self.process.terminate()
+              self.process.wait()
+              self.process = None
+  ```
+
 - **ai/grafana_mcp.py**:
 
   ```python
@@ -601,15 +746,26 @@ If the user selects Windows, generate these PowerShell equivalents:
   import os
 
   # Configuration
-  GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost:3000")
+  GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost/grafana")
   GRAFANA_USER = os.getenv("GRAFANA_USER", "admin")
   GRAFANA_PASS = os.getenv("GRAFANA_PASS", "admin")
 
   def query_prometheus(query):
       """
       Query Prometheus datasource in Grafana.
+
+      Args:
+          query (str): The PromQL query.
+
+      Returns:
+          dict: The JSON response from Grafana.
       """
+      # First, get the datasource ID for Prometheus (assuming it's named 'Prometheus')
+      # For simplicity in this demo, we'll assume we can query via the legacy API or proxy.
+      # A more robust way is to use the /api/ds/query endpoint.
+
       url = f"{GRAFANA_URL}/api/datasources/proxy/1/api/v1/query" # Assuming DS ID 1 is Prometheus
+      # If ID 1 fails, we might need to look it up. But for a fresh K3D install, it's usually 1.
 
       try:
           response = requests.get(
@@ -623,6 +779,12 @@ If the user selects Windows, generate these PowerShell equivalents:
           return {"error": str(e)}
 
   def list_tools():
+      """
+      Lists the available tools for this MCP server.
+
+      Returns:
+          list: A list of tool definitions.
+      """
       return [
           {
               "name": "query_metrics",
@@ -641,6 +803,16 @@ If the user selects Windows, generate these PowerShell equivalents:
       ]
 
   def handle_call(tool_name, arguments):
+      """
+      Handles a tool execution request.
+
+      Args:
+          tool_name (str): The name of the tool.
+          arguments (dict): The arguments for the tool.
+
+      Returns:
+          dict: The result of the tool execution.
+      """
       if tool_name == "query_metrics":
           return query_prometheus(arguments["query"])
       return {"error": "Tool not found"}
@@ -650,11 +822,12 @@ If the user selects Windows, generate these PowerShell equivalents:
       Main loop for the MCP server.
       Reads JSON-RPC requests from stdin and writes responses to stdout.
       """
-      while True:
+      # Simple stdio JSON-RPC loop for MCP
+      for line in sys.stdin:
           try:
-              line = sys.stdin.readline()
+              line = line.strip()
               if not line:
-                  break
+                  continue
 
               request = json.loads(line)
               method = request.get("method")
@@ -675,6 +848,7 @@ If the user selects Windows, generate these PowerShell equivalents:
                       }
                   }
               elif method == "notifications/initialized":
+                  # Client acknowledging initialization
                   continue
               elif method == "tools/list":
                   response = {
@@ -701,18 +875,59 @@ If the user selects Windows, generate these PowerShell equivalents:
                           ]
                       }
                   }
-              else:
+              elif method == "resources/list":
+                  response = {
+                      "jsonrpc": "2.0",
+                      "id": request.get("id"),
+                      "result": {
+                          "resources": []
+                      }
+                  }
+              elif method == "prompts/list":
+                  response = {
+                      "jsonrpc": "2.0",
+                      "id": request.get("id"),
+                      "result": {
+                          "prompts": []
+                      }
+                  }
+              elif method == "ping":
+                  response = {
+                      "jsonrpc": "2.0",
+                      "id": request.get("id"),
+                      "result": {}
+                  }
+              elif method == "notifications/cancelled":
                   continue
+              else:
+                  if request.get("id") is None:
+                      continue
 
-              sys.stdout.write(json.dumps(response) + "\n")
+                  response = {
+                      "jsonrpc": "2.0",
+                      "id": request.get("id"),
+                      "error": {
+                          "code": -32601,
+                          "message": f"Method not found: {method}"
+                      }
+                  }
+
+              response_str = json.dumps(response) + "\n"
+              sys.stdout.write(response_str)
               sys.stdout.flush()
 
           except Exception as e:
+              # Log errors to stderr but keep running
               sys.stderr.write(f"Error: {e}\n")
               sys.stderr.flush()
 
   if __name__ == "__main__":
-      main()
+      try:
+          main()
+      except Exception as e:
+          sys.stderr.write(f"CRITICAL ERROR: {e}\n")
+          sys.stderr.flush()
+          sys.exit(1)
   ```
 
 **Phase 4: Final Instructions**

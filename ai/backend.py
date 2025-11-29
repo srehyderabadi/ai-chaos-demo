@@ -1,13 +1,12 @@
 import requests
 import json
 import os
+import sys
 from openai import OpenAI
+from mcp_client import MCPClient
 
 # Configuration
 OLLAMA_URL = "http://localhost:11434/api/chat"
-GRAFANA_URL = os.getenv("GRAFANA_URL", "http://localhost/grafana")
-GRAFANA_USER = os.getenv("GRAFANA_USER", "admin")
-GRAFANA_PASS = os.getenv("GRAFANA_PASS", "admin")
 
 SYSTEM_PROMPT = """You are an expert SRE (Site Reliability Engineer) assistant. 
 Your goal is to help users troubleshoot their system by querying Grafana metrics and analyzing the results.
@@ -54,82 +53,60 @@ Once you get the results, analyze them using these strict rules:
 - If no non-zero errors are found AND availability matches spec, conclude: "System is healthy. No anomalies detected."
 """
 
-def query_metrics(query):
-    """
-    Queries Grafana Prometheus datasource using the proxy API.
+def get_mcp_client():
+    """Initializes and returns the MCP client."""
+    # Path to the MCP server script
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    mcp_script = os.path.join(script_dir, "grafana_mcp.py")
     
-    Args:
-        query (str): The PromQL query to execute.
-        
-    Returns:
-        dict: The JSON response from Grafana containing the query results or an error message.
-    """
-    url = f"{GRAFANA_URL}/api/datasources/proxy/1/api/v1/query"
-    params = {"query": query}
-    try:
-        response = requests.get(url, auth=(GRAFANA_USER, GRAFANA_PASS), params=params)
-        response.raise_for_status()
-        return {"status": "success", "data": response.json()["data"]}
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
+    client = MCPClient(sys.executable, [mcp_script])
+    client.start()
+    client.initialize()
+    return client
 
-def run_mcp_tool(tool_name, arguments):
-    """
-    Executes a specific MCP tool.
-    
-    Args:
-        tool_name (str): The name of the tool to run.
-        arguments (dict): The arguments to pass to the tool.
-        
-    Returns:
-        dict: The result of the tool execution.
-    """
-    if tool_name == "query_metrics":
-        return query_metrics(arguments.get("query"))
-    return {"status": "error", "message": f"Unknown tool: {tool_name}"}
+def convert_mcp_tool_to_ollama(tool):
+    """Converts an MCP tool definition to Ollama format."""
+    return {
+        "type": "function",
+        "function": {
+            "name": tool["name"],
+            "description": tool["description"],
+            "parameters": tool["input_schema"]
+        }
+    }
+
+def convert_mcp_tool_to_openai(tool):
+    """Converts an MCP tool definition to OpenAI format."""
+    return {
+        "type": "function",
+        "function": {
+            "name": tool["name"],
+            "description": tool["description"],
+            "parameters": tool["input_schema"]
+        }
+    }
 
 def chat_with_ollama(prompt, model="mistral-nemo"):
     """
-    Sends a prompt to Ollama and handles tool calls.
-    
-    Args:
-        prompt (str): The user's input prompt.
-        model (str): The Ollama model to use.
-        
-    Returns:
-        tuple: A tuple containing the final response text (str) and a log of tool calls (list).
+    Sends a prompt to Ollama and handles tool calls via MCP.
     """
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": prompt}
-    ]
-    
-    payload = {
-        "model": model,
-        "messages": messages,
-        "stream": False,
-        "tools": [
-            {
-                "type": "function",
-                "function": {
-                    "name": "query_metrics",
-                    "description": "Query Grafana metrics using PromQL",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "query": {
-                                "type": "string",
-                                "description": "The PromQL query to execute"
-                            }
-                        },
-                        "required": ["query"]
-                    }
-                }
-            }
-        ]
-    }
-    
+    client = get_mcp_client()
     try:
+        mcp_tools = client.list_tools()
+        ollama_tools = [convert_mcp_tool_to_ollama(t) for t in mcp_tools]
+        
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt}
+        ]
+        
+        payload = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+            "tools": ollama_tools
+        }
+        
         response = requests.post(OLLAMA_URL, json=payload)
         response_json = response.json()
         
@@ -149,7 +126,8 @@ def chat_with_ollama(prompt, model="mistral-nemo"):
                 
                 tool_calls_log.append({"name": function_name, "args": arguments})
                 
-                tool_result = run_mcp_tool(function_name, arguments)
+                # Execute tool via MCP
+                tool_result = client.call_tool(function_name, arguments)
                 tool_calls_log.append({"result": tool_result})
                 
                 # Add tool result to conversation
@@ -161,7 +139,7 @@ def chat_with_ollama(prompt, model="mistral-nemo"):
             
             # Second call to get final answer
             payload["messages"] = messages
-            del payload["tools"] # Remove tools for final response to avoid loops
+            del payload["tools"] 
             
             final_response = requests.post(OLLAMA_URL, json=payload)
             final_json = final_response.json()
@@ -171,50 +149,28 @@ def chat_with_ollama(prompt, model="mistral-nemo"):
 
     except Exception as e:
         return f"Error communicating with Ollama: {str(e)}", []
+    finally:
+        client.close()
 
 def chat_with_openai(prompt, api_key, model="gpt-4o"):
     """
-    Sends a prompt to OpenAI and handles tool calls.
-    
-    Args:
-        prompt (str): The user's input prompt.
-        api_key (str): The OpenAI API key.
-        model (str): The OpenAI model to use.
-        
-    Returns:
-        tuple: A tuple containing the final response text (str) and a log of tool calls (list).
+    Sends a prompt to OpenAI and handles tool calls via MCP.
     """
-    client = OpenAI(api_key=api_key)
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": prompt}
-    ]
-    
-    tools = [
-        {
-            "type": "function",
-            "function": {
-                "name": "query_metrics",
-                "description": "Query Grafana metrics using PromQL",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "query": {
-                            "type": "string",
-                            "description": "The PromQL query to execute"
-                        }
-                    },
-                    "required": ["query"]
-                }
-            }
-        }
-    ]
-
+    client = get_mcp_client()
     try:
-        response = client.chat.completions.create(
+        mcp_tools = client.list_tools()
+        openai_tools = [convert_mcp_tool_to_openai(t) for t in mcp_tools]
+
+        openai_client = OpenAI(api_key=api_key)
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt}
+        ]
+        
+        response = openai_client.chat.completions.create(
             model=model,
             messages=messages,
-            tools=tools
+            tools=openai_tools
         )
         
         message = response.choices[0].message
@@ -230,7 +186,8 @@ def chat_with_openai(prompt, api_key, model="gpt-4o"):
                 
                 tool_calls_log.append({"name": function_name, "args": arguments})
                 
-                tool_result = run_mcp_tool(function_name, arguments)
+                # Execute tool via MCP
+                tool_result = client.call_tool(function_name, arguments)
                 tool_calls_log.append({"result": tool_result})
                 
                 messages.append({
@@ -240,7 +197,7 @@ def chat_with_openai(prompt, api_key, model="gpt-4o"):
                     "content": json.dumps(tool_result)
                 })
             
-            final_response = client.chat.completions.create(
+            final_response = openai_client.chat.completions.create(
                 model=model,
                 messages=messages
             )
@@ -250,3 +207,5 @@ def chat_with_openai(prompt, api_key, model="gpt-4o"):
 
     except Exception as e:
         return f"Error communicating with OpenAI: {str(e)}", []
+    finally:
+        client.close()
