@@ -15,14 +15,3 @@ spec:
                 name: monitoring-grafana
                 port:
                   number: 80
----
-# Middleware to strip /grafana prefix
-apiVersion: traefik.containo.us/v1alpha1
-kind: Middleware
-metadata:
-  name: strip-prefix
-  namespace: monitoring
-spec:
-  stripPrefix:
-    prefixes:
-      - /grafana

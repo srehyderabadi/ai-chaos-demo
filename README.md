@@ -21,27 +21,30 @@ Ensure you have the following installed on your macOS machine:
 - `k8s/`: Kubernetes manifests for the sample application (Podinfo) and monitoring resources.
 - `chaos/`: LitmusChaos experiment definitions.
 - `load/`: k6 load testing scripts to simulate traffic.
-- `ai/`: Python code for the MCP server (Grafana interface)
+- `ai/`: Python code for the MCP server (Grafana interface) and AI Client.
 
-### 4. Connect MCP Superassistant (Chrome Extension)
+## AI Client Usage
 
-To use the **MCP Superassistant** Chrome extension, you need to run a local proxy:
+You can interact with the AI SRE using either the Command Line Interface (CLI) or a Web UI (Streamlit).
 
-**Mac/Linux:**
+**Option 1: CLI (Command Line)**
 
 ```bash
-./scripts/run_mcp_proxy.sh
+# Default (Ollama + Mistral-Nemo)
+./scripts/run_ai.sh "Analyze the current system status."
+
+# Use OpenAI (Requires OPENAI_API_KEY)
+export OPENAI_API_KEY="sk-..."
+./scripts/run_ai.sh "Analyze system health" --provider openai --model gpt-4o
 ```
 
-**Windows:**
+**Option 2: Web UI (Streamlit)**
 
-```powershell
-.\scripts\run_mcp_proxy.ps1
+```bash
+./scripts/run_ai.sh --ui
 ```
 
-Copy the **SSE URL** (e.g., `http://localhost:8080/sse`) printed by the script and paste it into the extension's configuration.
-
-### 5. Run the AI Client (Streamlit)/CLI).
+This will open a browser window where you can chat with the AI.
 
 ## Quick Start
 
@@ -60,15 +63,24 @@ Copy the **SSE URL** (e.g., `http://localhost:8080/sse`) printed by the script a
     - Install the Observability stack (Prometheus, Grafana)
     - Install the Litmus ChaosOperator
     - Deploy the sample application (Podinfo)
-    - Pull the necessary Ollama model
+    - Pull the necessary Ollama model (`mistral-nemo`)
 
-2.  **Run Demo**:
+2.  **Verify Connectivity**:
+    Ensure the AI backend can communicate with Grafana.
+
+    ```bash
+    python3 test_grafana_connection.py
+    ```
+
+    You should see `✅ Connection successful!`.
+
+3.  **Run Demo**:
     Follow the detailed steps in `DEMO_WALKTHROUGH.md` to execute the chaos experiment and analyze it with AI.
 
 ## Notes
 
 - **Chaos**: This demo uses the Litmus ChaosOperator in "Declarative" mode. We do not install the ChaosCenter UI to keep the resource footprint low.
-- **AI**: Uses Ollama running locally. The default model is `llama3.1`. Ensure you have pulled it using `ollama pull llama3.1`.
+- **AI**: Uses Ollama running locally. The default model is `mistral-nemo`. Ensure you have pulled it using `ollama pull mistral-nemo`.
 
 ## Troubleshooting
 

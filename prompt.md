@@ -16,6 +16,7 @@ ai-chaos-demo/
 ├── DEMO_WALKTHROUGH.md
 ├── requirements.txt
 ├── mcp-proxy-config.json
+├── test_grafana_connection.py
 ├── k8s/
 │   ├── podinfo.yaml
 │   ├── servicemonitor.yaml
@@ -89,12 +90,42 @@ Populate the files with the content below.
     }
   }
   ```
-- **README.md**: Create a comprehensive README describing the demo (AI analyzing Chaos experiments using Ollama/Grafana/LitmusChaos). Include Prerequisites (Docker, K3D, Helm, Ollama, k6) and a Quick Start guide running `./scripts/deploy_all.sh`.
+- **test_grafana_connection.py**:
+
+  ```python
+  import sys
+  import os
+
+  # Add the current directory to sys.path so we can import ai.backend
+  sys.path.append(os.getcwd())
+
+  from ai.backend import query_metrics
+
+  def test_connection():
+      print("Testing Grafana connection...")
+      # Simple query to check if Prometheus is up
+      query = "up"
+      result = query_metrics(query)
+
+      if result.get("status") == "success":
+          print("✅ Connection successful!")
+          print(f"Data received: {str(result['data'])[:100]}...")
+      else:
+          print("❌ Connection failed!")
+          print(f"Error: {result.get('message')}")
+          sys.exit(1)
+
+  if __name__ == "__main__":
+      test_connection()
+  ```
+
+- **README.md**: Create a comprehensive README describing the demo (AI analyzing Chaos experiments using Ollama/Grafana/LitmusChaos). Include Prerequisites (Docker, K3D, Helm, Ollama, k6) and a Quick Start guide running `./scripts/deploy_all.sh`. Include a step to verify connectivity using `python3 test_grafana_connection.py`. Mention that the default model is `mistral-nemo` and explain how to use the AI Client via CLI (`./scripts/run_ai.sh`) or UI (`./scripts/run_ai.sh --ui`), including OpenAI support.
 - **DEMO_WALKTHROUGH.md**: Create a step-by-step guide:
   1. Setup (`./scripts/deploy_all.sh`).
-  2. Baseline Traffic (`k6 run load/test.js`).
-  3. Inject Chaos (`kubectl apply -f chaos/experiment.yaml`).
-  4. AI Analysis (Run `streamlit run ai/app.py` and ask "Analyze system status").
+  2. Verify AI Connectivity (`python3 test_grafana_connection.py`).
+  3. Baseline Traffic (`k6 run load/test.js`).
+  4. Inject Chaos (`kubectl apply -f chaos/experiment.yaml`).
+  5. AI Analysis (Run `./scripts/run_ai.sh "Analyze system status"` for CLI or `./scripts/run_ai.sh --ui` for Web UI).
 
 **2. Scripts (Make them executable with `chmod +x`)**
 
@@ -132,6 +163,46 @@ If the user selects Windows, generate these PowerShell equivalents:
 - **test.js**: A k6 script that hits `http://localhost` with a ramp-up and steady state to generate traffic.
 
 **6. AI Logic (ai/)**
+
+- **scripts/run_ai.sh**:
+
+  ```bash
+  #!/bin/bash
+  set -e
+
+  # Get the project root directory (one level up from this script)
+  PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+  # Change to the project root
+  cd "$PROJECT_ROOT"
+
+  VENV_DIR=".venv"
+
+  # Check if venv exists
+  if [ ! -d "$VENV_DIR" ]; then
+      echo "Creating virtual environment..."
+      python3 -m venv "$VENV_DIR"
+      echo "Installing dependencies..."
+      "$VENV_DIR/bin/pip" install -r requirements.txt
+  else
+      # Optional: Check if requirements are installed (simple check)
+      if ! "$VENV_DIR/bin/pip" freeze | grep -q "requests"; then
+           echo "Installing dependencies..."
+           "$VENV_DIR/bin/pip" install -r requirements.txt
+      fi
+  fi
+
+  # Activate venv
+  source "$VENV_DIR/bin/activate"
+
+  if [ "$1" == "--ui" ]; then
+      echo "Starting Streamlit UI..."
+      streamlit run ai/app.py
+  else
+      # Run the CLI client with arguments
+      python3 ai/client.py "$@"
+  fi
+  ```
 
 - **ai/app.py**:
 

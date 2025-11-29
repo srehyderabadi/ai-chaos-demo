@@ -16,6 +16,16 @@ Run the following command to set up the entire environment (Cluster, Observabili
 - **Podinfo (Frontend)**: [http://localhost](http://localhost)
 - **Backend API**: [http://localhost/backend](http://localhost/backend)
 
+**Verify AI Connectivity:**
+
+Run the test script to confirm the AI backend can query Grafana:
+
+```bash
+python3 test_grafana_connection.py
+```
+
+_(Expected: `✅ Connection successful!`)_
+
 **Prepare Grafana Dashboard:**
 
 1.  Log in to Grafana at [http://localhost:3000](http://localhost:3000).
@@ -43,15 +53,6 @@ kubectl apply -f chaos/experiment.yaml
 ```
 
 _Action: Watch the Grafana dashboard. You should see a dip in success rate, a spike in 500 errors, or increased latency._
-
-### Step 4. Connect MCP Superassistant (Optional)
-
-If you want to use the Chrome Extension:
-
-1.  Run the proxy: `./scripts/run_mcp_proxy.sh` (or `.ps1` on Windows).
-2.  Copy the SSE URL.
-3.  Open the MCP Superassistant extension settings.
-4.  Add a new connection with the copied URL.
 
 ### Step 5: AI Analysis
 
@@ -123,5 +124,5 @@ k3d cluster delete ai-chaos-demo
 
 ## Troubleshooting
 
-- **Ollama**: If Ollama is slow, ensure you have a GPU enabled or use a smaller model (`tinyllama`).
+- **Ollama**: If Ollama is slow, ensure you have a GPU enabled or use a smaller model (`tinyllama`). Default model is `mistral-nemo`.
 - **Grafana**: If Grafana is not accessible, check `kubectl get svc -n monitoring` to ensure the LoadBalancer IP is assigned.

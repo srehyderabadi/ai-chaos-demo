@@ -81,12 +81,12 @@ def main():
     Reads JSON-RPC requests from stdin and writes responses to stdout.
     """
     # Simple stdio JSON-RPC loop for MCP
-    while True:
+    for line in sys.stdin:
         try:
-            line = sys.stdin.readline()
+            line = line.strip()
             if not line:
-                break
-            
+                continue
+
             request = json.loads(line)
             method = request.get("method")
             
@@ -133,15 +133,57 @@ def main():
                         ]
                     }
                 }
+            elif method == "resources/list":
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request.get("id"),
+                    "result": {
+                        "resources": []
+                    }
+                }
+            elif method == "prompts/list":
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request.get("id"),
+                    "result": {
+                        "prompts": []
+                    }
+                }
+            elif method == "ping":
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request.get("id"),
+                    "result": {}
+                }
+            elif method == "notifications/cancelled":
+                continue
             else:
-                continue # Ignore other methods for this simple demo
+                if request.get("id") is None:
+                    continue
+                    
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": request.get("id"),
+                    "error": {
+                        "code": -32601,
+                        "message": f"Method not found: {method}"
+                    }
+                }
             
-            sys.stdout.write(json.dumps(response) + "\n")
+            response_str = json.dumps(response) + "\n"
+            sys.stdout.write(response_str)
             sys.stdout.flush()
             
         except Exception as e:
+            # Log errors to stderr but keep running
             sys.stderr.write(f"Error: {e}\n")
             sys.stderr.flush()
 
 if __name__ == "__main__":
-    main()
+    try:
+
+        main()
+    except Exception as e:
+        sys.stderr.write(f"CRITICAL ERROR: {e}\n")
+        sys.stderr.flush()
+        sys.exit(1)

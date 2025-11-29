@@ -32,6 +32,15 @@ done
 echo "Dependencies check complete."
 
 echo "Setting up Python virtual environment..."
+
+# Check if venv exists but is broken (e.g. moved directory)
+if [ -d ".venv" ]; then
+    if ! .venv/bin/pip --version &> /dev/null; then
+        echo "Virtual environment appears broken. Recreating..."
+        rm -rf .venv
+    fi
+fi
+
 python3 -m venv .venv
 source .venv/bin/activate
 
